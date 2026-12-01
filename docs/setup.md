@@ -60,77 +60,52 @@ function mc {
   되므로, 새로 만들 때는 `git init --object-format=sha256`으로 만들거나 GitHub에서 clone한다(git 2.29 이상).
   2026-12-02에 SHA-1로 만들었던 서버의 처음 `.git`은 `~/backups/minecraft_log_cli-git-sha1-20261202/`에 두었다.
 - 공개 저장소이므로 서버 주소·플레이어 이름·IP 같은 운영 정보는 문서에 적지 않는다. 로그 자체는 저장소에 넣지 않는다.
-- 서버의 키가 등록되기 전에는 Windows PC에서 push한다. Git for Windows의 ssh 대신 Windows OpenSSH와 GitHub 키를 쓰게 한다:
 
-  ```powershell
-  $env:GIT_SSH_COMMAND = "C:/Windows/System32/OpenSSH/ssh.exe -i C:/Users/<사용자>/.ssh/<GitHub 키> -o IdentitiesOnly=yes"
-  git clone revachol:minecraft_log_cli
-  cd minecraft_log_cli
-  git push git@github.com:es83647/minecraft_log_cli.git main
-  ```
+### 서버에서 push하는 키
 
-### 서버에서 직접 push하기
+서버는 GitHub **계정 키**로 push한다(es83647 계정의 Settings → SSH and GPG keys에 `revachol`로 등록, 2026-12-02).
 
-서버의 GitHub 키는 `~/.ssh/id_ed25519_revachol`이고 `~/.ssh/config`의 `Host github.com`이 이 키를 쓴다. 2026-12-02
-현재 이 키는 GitHub 계정에 등록되어 있지 않아 `git@github.com: Permission denied (publickey).`로 거절된다.
-아래 둘 중 한 가지로 키를 등록하면 서버에서 바로 push할 수 있다(같은 키를 쓰는 `~/revachol`의 push도 함께 된다).
+| 무엇 | 값 |
+|---|---|
+| 비밀키 | `~/.ssh/id_ed25519_github` (권한 600, 패스프레이즈 없음) |
+| 공개키 | `~/.ssh/id_ed25519_github.pub` (주석 `harry@revachol github es83647 2026-12-02`) |
+| 설정 | `~/.ssh/config`의 `Host github.com` → `IdentityFile ~/.ssh/id_ed25519_github`, `IdentitiesOnly yes` |
 
-**A. GitHub CLI(`gh`)로 (권장)**
+```sh
+Host github.com
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_github
+    IdentitiesOnly yes
+```
 
-1. 설치 (sudo 비밀번호 필요, 한 번만). GitHub 공식 패키지 저장소에서 최신판을 받는다:
+- 계정 키라서 이 키 하나로 es83647의 모든 저장소에 쓸 수 있다(서버의 `~/revachol`도 이 키로 push한다).
+- 확인: `ssh -T git@github.com` → `Hi es83647! You've successfully authenticated, but GitHub does not provide shell access.`
+- 패스프레이즈가 없으므로 이 파일이 새면 계정의 저장소가 위험하다. 걸고 싶으면 `ssh-keygen -p -f ~/.ssh/id_ed25519_github`
+  (그 뒤에는 push할 때마다 묻는다. 한 번만 입력하려면 `keychain`이나 `ssh-agent`를 쓴다).
+- 예전 키 `~/.ssh/id_ed25519_revachol`(패스프레이즈 있음)은 **`es83647/revachol` 저장소의 Deploy key**다. Deploy key는 등록된
+  저장소 하나에만 쓸 수 있어서, 이 키로 minecraft_log_cli에 push하면
+  `ERROR: Permission to es83647/minecraft_log_cli.git denied to deploy key`로 거절된다(`ssh -T`가 `Hi es83647/revachol!`라고
+  나오면 이 키가 쓰이고 있는 것). 지금은 쓰지 않는다. 바꾸기 전의 `~/.ssh/config`는 `~/backups/ssh-config-20261202.bak`.
 
-   ```sh
-   (type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) \
-     && sudo mkdir -p -m 755 /etc/apt/keyrings \
-     && out=$(mktemp) && wget -nv -O"$out" https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-     && cat "$out" | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
-     && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
-     && sudo mkdir -p -m 755 /etc/apt/sources.list.d \
-     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-        | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
-     && sudo apt update && sudo apt install gh -y
-   gh --version
-   ```
+### 키를 새로 만들 때
 
-   간단히 Ubuntu 기본 패키지로 설치해도 된다(버전이 조금 오래됨, Ubuntu 26.04는 2.46.0): `sudo apt install gh`.
+```sh
+ssh-keygen -t ed25519 -C "harry@revachol github es83647" -f ~/.ssh/id_ed25519_github
+cat ~/.ssh/id_ed25519_github.pub      # 이 한 줄을 https://github.com/settings/ssh/new 에 붙여 넣는다 (비밀키는 절대 붙여 넣지 않는다)
+ssh -T git@github.com                 # Hi es83647! … 확인
+```
 
-2. 로그인하면서 서버 키를 계정에 등록:
+### 서버 밖(Windows PC)에서 push할 때
 
-   ```sh
-   gh auth login
-   ```
+Git for Windows의 ssh 대신 Windows OpenSSH와 그 PC의 GitHub 키를 쓰게 한다:
 
-   - `Where do you use GitHub?` → `GitHub.com`
-   - `What is your preferred protocol for Git operations on this host?` → `SSH`
-   - `Upload your SSH public key to your GitHub account?` → `/home/harry/.ssh/id_ed25519_revachol.pub` (키 제목은 예: `revachol`)
-   - `How would you like to authenticate GitHub CLI?` → `Login with a web browser`
-   - 화면의 8자리 코드를 PC 브라우저의 https://github.com/login/device 에 넣고 es83647로 승인한다.
+```powershell
+$env:GIT_SSH_COMMAND = "C:/Windows/System32/OpenSSH/ssh.exe -i C:/Users/<사용자>/.ssh/<GitHub 키> -o IdentitiesOnly=yes"
+git clone git@github.com:es83647/minecraft_log_cli.git
+```
 
-3. 확인:
-
-   ```sh
-   ssh -T git@github.com    # Hi es83647! You've successfully authenticated, ... 가 나오면 성공
-   gh auth status
-   ```
-
-4. push (저장소는 GitHub에 이미 있다):
-
-   ```sh
-   cd ~/minecraft_log_cli
-   git push -u origin main
-   ```
-
-**B. 웹에서 키를 직접 등록**
-
-1. 서버에서 공개키를 출력: `cat ~/.ssh/id_ed25519_revachol.pub` (`ssh-ed25519 …` 한 줄. 비밀키 `id_ed25519_revachol`은 절대
-   붙여 넣지 않는다).
-2. GitHub → Settings → SSH and GPG keys → New SSH key에 붙여 넣고 저장(Key type: Authentication Key).
-3. 서버에서 `ssh -T git@github.com`으로 확인한 뒤 `cd ~/minecraft_log_cli && git push -u origin main`.
-
-이 저장소에만 쓰게 하려면 2번 대신 저장소의 Settings → Deploy keys → Add deploy key에 넣고 `Allow write access`를 켠다
-(이때 `~/revachol`의 push는 따로 등록해야 한다).
-
-### 이후의 일상 작업
+### 이후의 일상 작업 (서버에서)
 
 ```sh
 cd ~/minecraft_log_cli

@@ -2,6 +2,12 @@
 
 ## 2026-12-02
 
+### 변경 — 서버에서 GitHub 계정 키로 push
+
+- 서버의 예전 키(`id_ed25519_revachol`)는 `es83647/revachol`의 Deploy key라 이 저장소 push가
+  `denied to deploy key`로 거절됐다. 새 계정 키 `~/.ssh/id_ed25519_github`를 만들어 es83647 계정에 등록하고
+  `~/.ssh/config`의 `Host github.com`이 이 키를 쓰게 함. [setup.md](setup.md)의 GitHub 절을 이 구성으로 다시 씀.
+
 ### 추가 — git 저장소, 설치·연결 문서
 
 - 이 폴더를 git 저장소로 만들어 GitHub `es83647/minecraft_log_cli`(공개, SHA-256 형식)에 올림. GitHub에서 만든
