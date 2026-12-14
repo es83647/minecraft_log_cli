@@ -2,15 +2,14 @@
 # mc — 마인크래프트 서버 로그 보기 (docs/README.md). ~/.local/bin/mc 로 연결해 쓴다.
 #
 # 명령
-#   mc [날짜] [단어] [옵션]          그날 서버 로그 (기본: 오늘). 부팅·종료·플러그인 기록은 줄여서 보여 준다
-#   mc -b [날짜] [단어] [-n N]       BlueMap 웹서버 로그 (기본: 오늘, 마지막 100줄)
+#   mc [날짜] [단어] [-n N]          모든 플레이어의 접속 기록 (기본: 오늘)과 지금 접속 중인 플레이어
+#   mc log [날짜] [단어] [옵션]      그날 서버 로그 (기본: 오늘). 부팅·종료·플러그인 기록은 줄여서 보여 준다
+#   mc log -b [날짜] [단어] [-n N]   BlueMap 웹서버 로그 (기본: 오늘, 마지막 100줄). 플레이어가 접속했던 IP면 (이름)
 #   mc live [단어] [-all]            지금 쌓이는 로그를 실시간으로 (Ctrl+C로 끝)
-#   mc player                       지금 접속 중인 플레이어와 접속 시간
-#   mc player list                  접속했던 모든 플레이어 이름 (최근에 들어온 순, 마지막 입장 시각·횟수)
+#   mc player                       접속했던 모든 플레이어 (최근에 들어온 순, 마지막 입장 시각·입장 횟수)
 #   mc player <이름> [날짜] [단어]    그 플레이어의 접속 기록: 입장·퇴장 시각, 머문 시간 (기본: 전체 기간)
-#   mc join [날짜] [단어]            모든 플레이어의 접속 기록 (기본: 오늘)
 #   mc error [날짜] [단어]           ERROR·WARN·Exception 줄 (기본: 전체 기간)
-#   mc grep <단어> [날짜]            모든 줄에서 단어 찾기 (기본: 전체 기간, mc all <단어> -all 과 같음)
+#   mc grep <단어> [날짜]            모든 줄에서 단어 찾기 (기본: 전체 기간, mc log all <단어> -all 과 같음)
 #   mc mem                          서버 메모리, 마인크래프트 사용량·최대 힙·실행 시간
 #   mc dates                        로그가 있는 날짜
 #   mc help                         이 도움말
@@ -19,15 +18,15 @@
 #   날짜   today·0 = 오늘          yesterday·-1 = 어제      -2 = 그제, -3 = 사흘 전 …
 #          1 = 어제~오늘           2 = 그제~오늘 …          2026-11-30, 11-30 = 그날      all = 전체 기간
 #   단어   날짜가 아닌 말은 찾을 단어 (정규식, 대소문자 무시). 띄어쓰기가 있으면 따옴표로: mc '단어 둘'
-#          예) mc yesterday Steve · mc -1 Alex · mc join 2 Ste · mc error all Essentials
+#          예) mc 2 Steve · mc log yesterday Steve · mc log -1 Alex · mc error all Essentials
 #          숫자만 있는 단어(예: 100)는 날짜로 읽힌다 → mc grep 100
-#   %a     로그에 나온 모든 플레이어 (이름 자리·단어 자리 어디에나). 예) mc player %a 1 · mc -1 %a
-#   %p     가장 최근에 들어온 플레이어.                              예) mc player %p · mc 0 %p
+#   %a     로그에 나온 모든 플레이어 (이름 자리·단어 자리 어디에나). 예) mc player %a 1 · mc log -1 %a
+#   %p     가장 최근에 들어온 플레이어.                              예) mc player %p · mc log 0 %p
 #
 # 옵션
-#   -n N   마지막 N줄만 (player·join은 마지막 N번 접속). 예: mc -1 -n 50
-#   -all   mc, mc live 에서 줄이지 않은 전체 로그 (부팅·종료 과정, 플러그인 로딩·업데이트·백업 기록 포함)
-#   -b     서버 로그 대신 BlueMap 웹서버 로그 (mc -b …)
+#   -n N   마지막 N줄만 (mc·mc player는 마지막 N번 접속). 예: mc log -1 -n 50
+#   -all   mc log, mc live 에서 줄이지 않은 전체 로그 (부팅·종료 과정, 플러그인 로딩·업데이트·백업 기록 포함)
+#   -b     서버 로그 대신 BlueMap 웹서버 로그 (mc log -b …, mc -b … 도 된다)
 #   -ip    IP 주소를 가리지 않고 전부 보기 (기본: 뒤 두 자리를 가림, 예: 203.0.x.x)
 #   -nc    색 없이 (화면이 아닌 파일·파이프로 보낼 때는 저절로 색이 빠진다)
 #
@@ -145,7 +144,8 @@ colorize() {  # colors by kind of line; the search word in reverse video
       if (match(s, /^\[[0-9:]+\] ── /)) { last = ""; fin(pre substr(s, 1, 11) B BLU hl(substr(s, 12)) R); next }
       if (match(s, /^\[[0-9-]+ [0-9:]+\]\[[A-Z]+\] /)) {      # BlueMap: [YYYY-MM-DD hh:mm:ss][LEVEL] message
         head = substr(s, 1, RLENGTH); c = head ~ /ERROR/ ? RED : head ~ /WARN/ ? YEL : ""
-        fin(pre substr(head, 1, 21) DIM substr(head, 22) R c hl(substr(s, RLENGTH + 1)) (c ? R : "")); next
+        m = gensub(/^([0-9.x]+ )(\([A-Za-z0-9_,]+\))/, "\\1" R CYN "\\2" R c, 1, hl(substr(s, RLENGTH + 1)))
+        fin(pre substr(head, 1, 21) DIM substr(head, 22) R c m (c ? R : "")); next
       }
       fin(pre last hl(s) (last ? R : ""))                     # continuation (e.g. stack trace)
     }'
@@ -229,7 +229,7 @@ parse() {
   done
 }
 take_word() {  # the last remaining word becomes WORD; more than that is an error
-  [ "$BM" = 0 ] || [ "$cmd" = log ] || die "-b는 mc -b [날짜] [단어] [-n N] 로만 씁니다"
+  [ "$BM" = 0 ] || [ "$cmd" = log ] || die "-b는 mc log -b [날짜] [단어] [-n N] 로만 씁니다"
   [ "${#ARGS[@]}" -le 1 ] || die "찾을 단어는 하나만 주세요. 띄어쓰기가 있으면 따옴표로: mc '${ARGS[*]}'"
   WORD="${ARGS[0]:-}"
 }
@@ -244,23 +244,33 @@ player_var() {  # player_var %a|%p: a name regex for those players
     %p) echo "$names" | tail -n 1 ;;
   esac
 }
+player_ips() {  # "ip name" for every address a player logged in from
+  dump $(all_days) | { grep -oE '[A-Za-z0-9_]{2,16}\[/[0-9.]+:[0-9]+\] logged in' || true; } |
+    sed -E 's/^([A-Za-z0-9_]+)\[\/([0-9.]+):.*/\2 \1/' | sort -u
+}
+name_ips() {  # BlueMap lines: "IP" → "IP (player)" when a player logged in from that IP
+  awk 'NR == FNR { k = $1 SUBSEP tolower($2); if (!(k in seen)) { seen[k]; who[$1] = ($1 in who) ? who[$1] "," $2 : $2 } next }
+       { if (match($0, /^\[[^]]*\]\[[A-Z]+\] ([0-9.]+) /, m) && (m[1] in who)) {
+           e = m[1, "start"] + m[1, "length"]; $0 = substr($0, 1, e - 1) " (" who[m[1]] ")" substr($0, e) }
+         print }' <(player_ips) -
+}
 search() { if [ -n "$WORD" ]; then grep -iE -- "$WORD" || true; else cat; fi; }
 last_n() { if [ "$N" -gt 0 ]; then tail -n "$N"; else cat; fi; }
 none() { echo "$1 ($(day "$DAY")${WORD:+, 단어 '$WORD'})"; }
 
 cmd="${1:-}"
 case "$cmd" in
-  live|tail|player|플레이어|join|접속|error|에러|grep|찾기|mem|ram|메모리|램|dates|날짜|help|-h|--help) shift ;;
-  *) cmd=log ;;   # mc [날짜] [단어] …
+  log|로그|live|tail|player|플레이어|error|에러|grep|찾기|mem|ram|메모리|램|dates|날짜|help|-h|--help) shift ;;
+  *) cmd=join; for a in "$@"; do [ "$a" != -b ] || cmd=log; done ;;   # mc [날짜] [단어] …, mc -b … = mc log -b …
 esac
 
 case "$cmd" in
-  log)
+  log|로그)
     parse "$@"; take_word; DAY="${DAY:-today}"
     if [ "$BM" = 1 ]; then  # mc -b: BlueMap 웹서버 로그, 기본 마지막 100줄
       [ "$N" -ge 0 ] || N=100
       [ -f "$BLUEMAP" ] || die "BlueMap 로그가 없습니다: $BLUEMAP"
-      out="$(if [ "$(day "$DAY")" = all ]; then cat "$BLUEMAP"; else grep -F "$(days_for "$DAY" | sed 's/^/[/; s/$/ /')" "$BLUEMAP" || true; fi | search)"
+      out="$(if [ "$(day "$DAY")" = all ]; then cat "$BLUEMAP"; else grep -F "$(days_for "$DAY" | sed 's/^/[/; s/$/ /')" "$BLUEMAP" || true; fi | name_ips | search)"
       [ -n "$out" ] && echo "$out" | last_n | show || none "BlueMap 로그가 없습니다"
       exit
     fi
@@ -281,11 +291,8 @@ case "$cmd" in
     tail -n 30 -F "$LOGS/latest.log" | tidy "$ALL" 0 | { if [ -n "$WORD" ]; then grep --line-buffered -iE -- "$WORD"; else cat; fi; } | mask | colorize ;;
   player|플레이어)
     parse "$@"
-    if [ "${#ARGS[@]}" -eq 0 ]; then
-      [ -z "$DAY" ] || die "날짜만 주면 누구인지 모릅니다: mc player <이름> $DAY (그날 모든 플레이어는 mc join $DAY)"
-      sessions 1 | awk -F'\t' '$4 == ""' | visits online; exit
-    fi
-    if [ "${ARGS[0]}" = list ] && [ "${#ARGS[@]}" -eq 1 ] && [ -z "$DAY" ]; then  # mc player list
+    if [ "${#ARGS[@]}" -eq 0 ]; then  # mc player: 접속했던 모든 플레이어
+      [ -z "$DAY" ] || die "날짜만 주면 누구인지 모릅니다: mc player <이름> $DAY (그날 모든 플레이어는 mc $DAY)"
       dump $(all_days) | tidy 1 1 | { grep -E '\]: (System chat: )?[A-Za-z0-9_]{2,16} joined the game$' || true; } |
         sed -E 's/^([0-9-]+) \[([0-9:]+)\].*: (System chat: )?([A-Za-z0-9_]+) joined the game$/\4 \1 \2/' |
         awk -v c="$COLOR" '{ k = tolower($1); last[k] = $2 " " $3; nm[k] = $1; n[k]++ }
@@ -297,10 +304,12 @@ case "$cmd" in
     name="${ARGS[0]}"; ARGS=("${ARGS[@]:1}"); take_word; DAY="${DAY:-all}"
     out="$(sessions "$DAY" "$name" | search)"
     [ -n "$out" ] && echo "$out" | last_n | visits || none "$name: 접속 기록이 없습니다" ;;
-  join|접속)
+  join)  # mc [날짜] [단어]: 접속 기록, 그리고 지금 접속 중인 플레이어
     parse "$@"; take_word; DAY="${DAY:-today}"
     out="$(sessions "$DAY" | search)"
-    [ -n "$out" ] && echo "$out" | last_n | visits || none "접속 기록이 없습니다" ;;
+    [ -n "$out" ] && echo "$out" | last_n | visits || none "접속 기록이 없습니다"
+    echo; if [ "$COLOR" = 1 ]; then printf '\033[1m지금 접속 중\033[0m\n'; else echo "지금 접속 중"; fi
+    sessions 1 | awk -F'\t' '$4 == ""' | visits online ;;
   error|에러)
     parse "$@"; take_word; DAY="${DAY:-all}"
     out="$(cat_day "$DAY" | grep -E "ERROR|WARN|Exception" | search)" || true
