@@ -50,7 +50,7 @@ function mc {
   IdentityFile)이 있다.
 - 프로필을 바꾼 뒤 열려 있는 창에서는 `. $PROFILE`. 실행 정책이 RemoteSigned 이상이어야 프로필이 실행된다
   (`Get-ExecutionPolicy -List`로 확인).
-- 사용 예: `mc online`, `mc live`, `mc player <이름>`, `mc join 어제`, `mc help`.
+- 사용 예: `mc player`, `mc live`, `mc -1 <이름>`, `mc join 어제`, `mc help`.
 
 ## 저장소 (GitHub)
 
